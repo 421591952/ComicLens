@@ -23,3 +23,4 @@ build
 /.private-signing/
 /.local-test-fixtures/
 /release-output/
+.zcode

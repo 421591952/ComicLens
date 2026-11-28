@@ -328,6 +328,12 @@
     <string name="settings_download_scan_comics_summary">扫描目录下的所有漫画并加入列表</string>
     <string name="settings_download_scan_result">已导入 %d 部漫画</string>
     <string name="settings_download_scan_none">未发现新漫画</string>
+    <string name="menu_rescan">重新扫描</string>
+    <string name="scan_discovering">正在发现漫画…</string>
+    <string name="scan_importing">正在导入 %1$d / %2$d</string>
+    <string name="scan_result">已导入 %1$d 部，更新 %2$d 部</string>
+    <string name="scan_failed">扫描失败</string>
+    <string name="edit_author_title">修改作者</string>
     <string name="settings_download_cant_get_download_location">无法获取下载路径</string>
     <string name="settings_download_concurrency">并发下载数</string>
     <string name="settings_download_concurrency_summary">最多同时下载 %s 张图片</string>

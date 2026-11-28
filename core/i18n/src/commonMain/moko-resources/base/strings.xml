@@ -344,6 +344,12 @@
     <string name="settings_download_scan_comics_summary">Scan all comics under the scan directory and add them to the list</string>
     <string name="settings_download_scan_result">Imported %d comics</string>
     <string name="settings_download_scan_none">No new comics found</string>
+    <string name="menu_rescan">Rescan comics</string>
+    <string name="scan_discovering">Discovering comics…</string>
+    <string name="scan_importing">Importing %1$d / %2$d</string>
+    <string name="scan_result">Imported %1$d comics, updated %2$d</string>
+    <string name="scan_failed">Scan failed</string>
+    <string name="edit_author_title">Edit author</string>
     <string name="settings_download_cant_get_download_location">Can\'t get download location</string>
     <string name="settings_download_media_scan">Allow media scan</string>
     <string name="settings_download_media_scan_summary_on">Please hide your gallery apps away from other people</string>

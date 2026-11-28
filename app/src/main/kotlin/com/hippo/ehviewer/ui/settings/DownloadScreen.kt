@@ -58,10 +58,10 @@ import com.hippo.ehviewer.client.EhEngine.fillGalleryListByApi
 import com.hippo.ehviewer.client.EhUrl
 import com.hippo.ehviewer.client.parser.GalleryDetailUrlParser
 import com.hippo.ehviewer.client.parser.ParserUtils
+import com.hippo.ehviewer.download.ComicScanner
 import com.hippo.ehviewer.download.DownloadManager
 import com.hippo.ehviewer.download.downloadDir
 import com.hippo.ehviewer.download.downloadLocation
-import com.hippo.ehviewer.download.scanLocalComics
 import com.hippo.ehviewer.download.setDownloadLocation
 import com.hippo.ehviewer.spider.COMIC_INFO_FILE
 import com.hippo.ehviewer.spider.MIN_SPEED_LEVEL
@@ -201,16 +201,16 @@ fun AnimatedVisibilityScope.DownloadScreen(navigator: DestinationsNavigator) = S
                     }
                 }
             }
-            val scanFailed = stringResource(id = R.string.settings_download_restore_failed)
+            val scanFailed = stringResource(id = R.string.scan_failed)
             WorkPreference(
                 title = stringResource(id = R.string.settings_download_scan_comics),
                 summary = stringResource(id = R.string.settings_download_scan_comics_summary),
             ) {
                 runSuspendCatching {
-                    val count = scanLocalComics(downloadLocation)
-                    launchSnackbar(string(if (count == 0) R.string.settings_download_scan_none else R.string.settings_download_scan_result, count))
+                    val result = ComicScanner.scan(downloadLocation)
+                    launchSnackbar(string(R.string.scan_result, result.imported, result.updated))
                 }.onFailure {
-                    logcat(it)
+                    logcat("ComicScanner", it)
                     launchSnackbar(scanFailed)
                 }
             }

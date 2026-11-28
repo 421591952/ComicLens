@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -57,6 +58,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBoxDefaults
@@ -96,7 +98,9 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import arrow.core.partially1
+import com.ehviewer.core.database.model.DownloadArtist
 import com.ehviewer.core.database.model.DownloadInfo
+import com.ehviewer.core.database.model.artists
 import com.ehviewer.core.i18n.R
 import com.ehviewer.core.model.TagNamespace
 import com.ehviewer.core.ui.component.FAB_ANIMATE_TIME
@@ -116,6 +120,7 @@ import com.ehviewer.core.ui.util.takeAndClear
 import com.ehviewer.core.ui.util.thenIf
 import com.ehviewer.core.util.launch
 import com.ehviewer.core.util.launchIO
+import com.ehviewer.core.util.logcat
 import com.ehviewer.core.util.mapToLongArray
 import com.ehviewer.core.util.onEachLatest
 import com.ehviewer.core.util.withNonCancellableContext
@@ -124,12 +129,17 @@ import com.hippo.ehviewer.EhDB
 import com.hippo.ehviewer.Settings
 import com.hippo.ehviewer.asMutableState
 import com.hippo.ehviewer.client.EhTagDatabase
+import com.hippo.ehviewer.client.EhUtils
 import com.hippo.ehviewer.collectAsState
+import com.hippo.ehviewer.download.ComicScanner
 import com.hippo.ehviewer.download.DownloadManager
 import com.hippo.ehviewer.download.DownloadMove
 import com.hippo.ehviewer.download.DownloadService
 import com.hippo.ehviewer.download.DownloadsFilterMode
+import com.hippo.ehviewer.download.ScanState
 import com.hippo.ehviewer.download.SortMode
+import com.hippo.ehviewer.download.downloadDir
+import com.hippo.ehviewer.download.downloadLocation
 import com.hippo.ehviewer.ui.DrawerHandle
 import com.hippo.ehviewer.ui.Screen
 import com.hippo.ehviewer.ui.confirmRemoveDownloadRange
@@ -137,6 +147,11 @@ import com.hippo.ehviewer.ui.main.DownloadCard
 import com.hippo.ehviewer.ui.main.GalleryInfoGridItem
 import com.hippo.ehviewer.ui.navToReader
 import com.hippo.ehviewer.ui.showMoveDownloadLabelList
+import com.hippo.ehviewer.spider.COMIC_INFO_FILE
+import com.hippo.ehviewer.spider.ComicInfo
+import com.hippo.ehviewer.spider.readComicInfo
+import com.hippo.ehviewer.spider.toSimpleTags
+import com.hippo.ehviewer.spider.writeComicInfo
 import com.hippo.ehviewer.ui.tools.DialogState
 import com.hippo.ehviewer.ui.tools.awaitConfirmationOrCancel
 import com.hippo.ehviewer.ui.tools.awaitInputText
@@ -151,6 +166,7 @@ import kotlinx.coroutines.delay
 import moe.tarsin.coroutines.runSuspendCatching
 import moe.tarsin.navigate
 import moe.tarsin.snackbar
+import moe.tarsin.string
 import sh.calvin.reorderable.DragGestureDetector
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -195,6 +211,7 @@ fun AnimatedVisibilityScope.DownloadsScreen(navigator: DestinationsNavigator) = 
     var searchBarExpanded by rememberSaveable { mutableStateOf(false) }
     var searchBarOffsetY by remember { mutableIntStateOf(0) }
     val animateItems by Settings.animateItems.collectAsState()
+    val scanState by ComicScanner.state.collectAsState()
 
     var fabExpanded by remember { mutableStateOf(false) }
     var fabHidden by remember { mutableStateOf(false) }
@@ -215,6 +232,7 @@ fun AnimatedVisibilityScope.DownloadsScreen(navigator: DestinationsNavigator) = 
     val allName = stringResource(R.string.download_all)
     val defaultName = stringResource(R.string.default_download_label_name)
     val unknownName = stringResource(R.string.unknown_artists)
+    val authorEditTitle = stringResource(R.string.edit_author_title)
     val emptyLabelName = when (filterMode) {
         DownloadsFilterMode.ARTIST -> unknownName
         DownloadsFilterMode.CUSTOM -> defaultName
@@ -231,9 +249,8 @@ fun AnimatedVisibilityScope.DownloadsScreen(navigator: DestinationsNavigator) = 
     )
     val hint = stringResource(R.string.search_bar_hint, title)
     val list = if (DownloadManager.isInitialized) {
-        val source = DownloadManager.downloadInfoList
-        remember(filterState, invalidateKey, source) {
-            source.filterTo(mutableStateListOf()) { info ->
+        remember(filterState, invalidateKey) {
+            DownloadManager.downloadInfoList.filterTo(mutableStateListOf()) { info ->
                 filterState.take(info)
             }.also {
                 launch {
@@ -552,6 +569,23 @@ fun AnimatedVisibilityScope.DownloadsScreen(navigator: DestinationsNavigator) = 
             }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 DropdownMenuItem(
+                    text = { Text(text = stringResource(id = R.string.menu_rescan)) },
+                    onClick = {
+                        expanded = false
+                        launchIO {
+                            runSuspendCatching {
+                                ComicScanner.scan(downloadLocation)
+                            }.onSuccess { result ->
+                                snackbar(string(R.string.scan_result, result.imported, result.updated))
+                            }.onFailure {
+                                logcat(it)
+                                snackbar(string(R.string.scan_failed))
+                            }
+                        }
+                    },
+                    enabled = scanState == null,
+                )
+                DropdownMenuItem(
                     text = { Text(text = stringResource(id = R.string.download_labels)) },
                     onClick = {
                         expanded = false
@@ -624,7 +658,28 @@ fun AnimatedVisibilityScope.DownloadsScreen(navigator: DestinationsNavigator) = 
             navToReader(info.galleryInfo)
         }
 
-        Crossfade(targetState = gridView, label = "Downloads") { showGridView ->
+        Column {
+            scanState?.let { state ->
+                Column(modifier = Modifier.padding(contentPadding).fillMaxWidth()) {
+                    when (state) {
+                        is ScanState.Discovering -> {
+                            Text(text = stringResource(R.string.scan_discovering), style = MaterialTheme.typography.labelMedium)
+                            LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
+                        is ScanState.Importing -> {
+                            Text(
+                                text = stringResource(R.string.scan_importing, state.done, state.total),
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                            LinearWavyProgressIndicator(
+                                progress = { state.done.toFloat() / state.total.coerceAtLeast(1).toFloat() },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
+            }
+            Crossfade(targetState = gridView, label = "Downloads") { showGridView ->
             if (showGridView) {
                 val gridInterval = dimensionResource(com.hippo.ehviewer.R.dimen.gallery_grid_interval)
                 val thumbColumns by Settings.thumbColumns.collectAsState()
@@ -697,6 +752,12 @@ fun AnimatedVisibilityScope.DownloadsScreen(navigator: DestinationsNavigator) = 
                             onLongClick = { checkedInfoMap[info.gid] = info },
                             onStart = { DownloadService.startDownload(info.galleryInfo) },
                             onStop = { launchIO { DownloadManager.stopDownload(info.gid) } },
+                            onArtistClick = {
+                                launch {
+                                    editComicArtist(info, authorEditTitle)
+                                    invalidateKey = !invalidateKey
+                                }
+                            },
                             info = info,
                             selectMode = selectMode,
                             showProgress = showProgress,
@@ -778,6 +839,7 @@ fun AnimatedVisibilityScope.DownloadsScreen(navigator: DestinationsNavigator) = 
                     }
                 }
             }
+        }
         }
 
         if (isLoading) {
@@ -887,3 +949,31 @@ fun AnimatedVisibilityScope.DownloadsScreen(navigator: DestinationsNavigator) = 
 }
 
 private const val LABEL_PREFIX = "label:"
+
+context(_: DialogState)
+private suspend fun editComicArtist(info: DownloadInfo, title: String) {
+    val current = info.artists.firstOrNull().orEmpty()
+    val new = awaitInputText(initial = current, title = title)
+    if (new.isBlank() || new == current) return
+    val dir = info.downloadDir ?: return
+    val infoFile = dir / COMIC_INFO_FILE
+    val comicInfo = (readComicInfo(infoFile) ?: ComicInfo(
+        series = EhUtils.getSuitableTitle(info),
+        alternateSeries = null,
+        writer = null,
+        penciller = null,
+        genre = null,
+        web = null,
+        pageCount = info.pages,
+        languageISO = null,
+        characters = null,
+        teams = null,
+        communityRating = null,
+    )).copy(penciller = listOf(new))
+    runCatching { writeComicInfo(comicInfo, infoFile) }.onFailure { logcat("ComicArtist", it) }
+    val artistList = DownloadArtist.from(info.gid, listOf(new))
+    info.artistInfoList = artistList
+    EhDB.putDownloadArtist(info.gid, artistList)
+    comicInfo.toSimpleTags()?.let { info.simpleTags = it }
+    EhDB.updateGalleryInfo(listOf(info.galleryInfo))
+}

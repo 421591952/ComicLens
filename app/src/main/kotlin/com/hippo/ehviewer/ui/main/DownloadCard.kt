@@ -2,6 +2,7 @@ package com.hippo.ehviewer.ui.main
 
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +15,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Card
@@ -43,9 +43,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ehviewer.core.database.model.DownloadInfo
+import com.ehviewer.core.database.model.artists
 import com.ehviewer.core.i18n.R
 import com.ehviewer.core.ui.component.CrystalCard
-import com.ehviewer.core.ui.component.GalleryListCardRating
 import com.ehviewer.core.ui.util.TransitionsVisibilityScope
 import com.ehviewer.core.ui.util.listThumbGenerator
 import com.ehviewer.core.ui.util.thenIf
@@ -62,6 +62,7 @@ fun DownloadCard(
     onLongClick: () -> Unit,
     onStart: () -> Unit,
     onStop: () -> Unit,
+    onArtistClick: () -> Unit = {},
     info: DownloadInfo,
     selectMode: Boolean,
     showProgress: Boolean,
@@ -135,9 +136,14 @@ fun DownloadCard(
                 }
                 ProvideTextStyle(MaterialTheme.typography.labelLarge) {
                     Row {
+                        val author = info.artists.firstOrNull() ?: info.uploader?.takeIf { it.isNotBlank() }
                         Text(
-                            text = info.uploader.orEmpty(),
-                            modifier = Modifier.thenIf(isReorderable) { weight(1f) }.alignByBaseline().alpha(if (info.disowned) 0.5f else 1f),
+                            text = author ?: stringResource(R.string.unknown_artists),
+                            modifier = Modifier
+                                .thenIf(isReorderable) { weight(1f) }
+                                .alignByBaseline()
+                                .alpha(if (info.disowned) 0.5f else 1f)
+                                .clickable(onClick = onArtistClick),
                             maxLines = if (isReorderable) 1 else Int.MAX_VALUE,
                             overflow = if (isReorderable) TextOverflow.Ellipsis else TextOverflow.Clip,
                         )
@@ -178,8 +184,6 @@ fun DownloadCard(
             }
             Row {
                 Column(modifier = Modifier.thenIf(isReorderable) { weight(1f) }) {
-                    // Place the rating near the uploader text as there's more visual space
-                    GalleryListCardRating(rating = info.rating, modifier = Modifier.padding(top = 1.dp, bottom = 3.dp))
                     val categoryColor = EhUtils.getCategoryColor(info.category)
                     val categoryText = EhUtils.getCategory(info.category).uppercase()
                     Text(
@@ -193,18 +197,18 @@ fun DownloadCard(
                 }
                 if (dragHandle != null) dragHandle() else Spacer(modifier = Modifier.weight(1f))
                 val running = downloadState == DownloadInfo.STATE_WAIT || downloadState == DownloadInfo.STATE_DOWNLOAD
-                val icon = when (downloadState) {
-                    DownloadInfo.STATE_WAIT, DownloadInfo.STATE_DOWNLOAD -> Icons.Default.Pause
-                    DownloadInfo.STATE_FINISH -> Icons.Default.DownloadDone
-                    else -> Icons.Default.PlayArrow
-                }
-                if (selectMode) {
-                    Box(modifier = Modifier.offset(4.dp).minimumInteractiveComponentSize()) {
-                        Icon(imageVector = icon, contentDescription = null)
-                    }
-                } else {
-                    IconButton(onClick = if (running) onStop else onStart, shapes = IconButtonDefaults.shapes(), modifier = Modifier.offset(4.dp)) {
-                        Icon(imageVector = icon, contentDescription = null)
+                // Finished comics get no action icon; only pause/play for actionable states
+                val showActionIcon = downloadState != DownloadInfo.STATE_FINISH
+                if (showActionIcon) {
+                    val icon = if (running) Icons.Default.Pause else Icons.Default.PlayArrow
+                    if (selectMode) {
+                        Box(modifier = Modifier.offset(4.dp).minimumInteractiveComponentSize()) {
+                            Icon(imageVector = icon, contentDescription = null)
+                        }
+                    } else {
+                        IconButton(onClick = if (running) onStop else onStart, shapes = IconButtonDefaults.shapes(), modifier = Modifier.offset(4.dp)) {
+                            Icon(imageVector = icon, contentDescription = null)
+                        }
                     }
                 }
             }

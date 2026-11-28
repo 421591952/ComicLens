@@ -32,8 +32,15 @@ internal class PageFileIndex {
 
     private fun key(path: Path): Key? {
         val name = path.name
-        if (name.length < 10 || name[8] != '.') return null
-        val page = name.take(8).toIntOrNull()?.takeIf { it > 0 && name[0].isDigit() } ?: return null
+        // Accept page files with a 1-8 digit prefix (00000001.jpg as written by
+        // the downloader, plus plain local files like 1.jpg or 00001.jpg)
+        val dot = name.indexOf('.')
+        if (dot == -1 || dot > MAX_PAGE_DIGITS) return null
+        val page = name.take(dot).toIntOrNull()?.takeIf { it > 0 } ?: return null
         return Key(page - 1, name.endsWith(TEMP_SUFFIX))
+    }
+
+    private companion object {
+        const val MAX_PAGE_DIGITS = 8
     }
 }
