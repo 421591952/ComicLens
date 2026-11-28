@@ -122,7 +122,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 
 private val navItems = arrayOf<Triple<Direction, Int, ImageVector>>(
-    Triple(DownloadsScreenDestination, R.string.downloads, Icons.Default.Download),
+    Triple(DownloadsScreenDestination, R.string.homepage, Icons.Default.Download),
     Triple(SettingsScreenDestination, R.string.settings, Icons.Default.Settings),
 )
 

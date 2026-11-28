@@ -338,6 +338,7 @@
     <string name="settings_block_extraneous_ads">[Experimental] Block extraneous ads</string>
     <string name="settings_ads_placeholder">[Optional] Pick placeholder to replace ads</string>
     <string name="settings_download">Download</string>
+    <string name="settings_cl" translatable="false">CL</string>
     <string name="settings_download_download_location">Download location</string>
     <string name="settings_download_scan_dir">Scan directory</string>
     <string name="settings_download_scan_comics">Scan comics</string>
