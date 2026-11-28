@@ -41,51 +41,10 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(liblzma)
 include_directories(${liblzma_SOURCE_DIR}/src/liblzma/api)
 
-# Build GNUTLS libnettle
-if (CMAKE_HOST_SYSTEM_NAME STREQUAL "Windows")
-    set(NDK_VERSION "${ANDROID_NDK_MAJOR}.${ANDROID_NDK_MINOR}.${ANDROID_NDK_BUILD}")
-    set(TOOLCHAIN "$ANDROID_HOME/ndk/${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64/bin")
-    set(WSL wsl)
-else ()
-    set(TOOLCHAIN "${ANDROID_TOOLCHAIN_ROOT}/bin")
-endif ()
-set(CONFIGURE_COMMAND ${WSL} ./configure --disable-public-key --disable-dependency-tracking
-        "--host=${CMAKE_C_COMPILER_TARGET}"
-        "CFLAGS=${CMAKE_C_FLAGS} -Qunused-arguments"
-        "AR=${TOOLCHAIN}/llvm-ar"
-        "CC=${TOOLCHAIN}/clang --target=${CMAKE_C_COMPILER_TARGET}"
-        "RANLIB=${TOOLCHAIN}/llvm-ranlib"
-)
-ExternalProject_Add(
-        nettle
-        # Official release for bf13ee9e5024014cfa6d2fc097923afe087e63ba.
-        # CMake falls back between upstream hosts and checks the same immutable bytes.
-        URL https://ftp.gnu.org/gnu/nettle/nettle-4.0.tar.gz
-            https://www.lysator.liu.se/~nisse/archive/nettle-4.0.tar.gz
-        URL_HASH SHA256=3addbc00da01846b232fb3bc453538ea5468da43033f21bb345cb1e9073f5094
-        TIMEOUT 120
-        INACTIVITY_TIMEOUT 30
-        CONFIGURE_COMMAND ${CONFIGURE_COMMAND}
-        BUILD_COMMAND ${WSL} make -j4 libnettle.a
-        INSTALL_COMMAND ""
-        BUILD_IN_SOURCE 1
-        BUILD_BYPRODUCTS <SOURCE_DIR>/libnettle.a
-)
-
-ExternalProject_Get_Property(nettle SOURCE_DIR)
-include_directories(${SOURCE_DIR}/..)
-add_library(libnettle STATIC IMPORTED)
-set_property(TARGET libnettle PROPERTY IMPORTED_LOCATION ${SOURCE_DIR}/libnettle.a)
-add_dependencies(libnettle nettle)
-
-# Configure libnettle support for libarchive
-set(HAVE_LIBNETTLE 1)
-set(HAVE_NETTLE_AES_H 1)
-set(HAVE_NETTLE_HMAC_H 1)
-set(HAVE_NETTLE_MD5_H 1)
-set(HAVE_NETTLE_PBKDF2_H 1)
-set(HAVE_NETTLE_RIPEMD160_H 1)
-set(HAVE_NETTLE_SHA_H 1)
+# ComicLens: nettle dropped. Upstream builds it through WSL, which this
+# machine does not have. Without it libarchive simply loses support for
+# encrypted archives, which local comics do not need.
+set(HAVE_LIBNETTLE 0)
 
 # Configure lzma support for libarchive
 SET(HAVE_LIBLZMA 1)
@@ -113,7 +72,7 @@ FetchContent_Declare(
 )
 
 FetchContent_MakeAvailable(libarchive)
-target_link_libraries(archive_static liblzma libnettle)
+target_link_libraries(archive_static liblzma)
 include_directories(${libarchive_SOURCE_DIR}/libarchive)
 
 FetchContent_Declare(
