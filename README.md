@@ -1,112 +1,49 @@
-<p align="right">
-  <strong>English</strong>
-  <span> | </span>
-  <a href="/docs/README/zh-cn.md">
-  简体中文
-  </a>
-  <span> | </span>
-  <a href="/docs/README/zh-tw.md">
-  正體中文
-  </a>
-  <span> | </span>
-  <a href="/docs/README/ja.md">
-  日本語
-  </a>
-</p>
-
-<h1 align="center">
-  <img src="https://github.com/FooIbar/EhViewer-art/blob/master/launcher_icon-web.svg" width="200" alt="EhViewer">
-  <br>EhViewer<br>
-</h1>
+# ComicLens
 
 <p align="center">
-  <a href="https://github.com/ZhanZiyuan/EhViewer/actions/workflows/ci.yml">
-    <img src="https://github.com/ZhanZiyuan/EhViewer/actions/workflows/ci.yml/badge.svg" alt="Github Actions">
-  </a>
-  <a href="https://github.com/ZhanZiyuan/EhViewer/blob/main/LICENSE">
-    <img src="https://img.shields.io/github/license/ZhanZiyuan/EhViewer" alt="LICENSE">
-  </a>
-  <a href="https://www.codefactor.io/repository/github/FooIbar/EhViewer">
-    <img src="https://www.codefactor.io/repository/github/FooIbar/EhViewer/badge" alt="CodeFactor">
-  </a>
-  <a href="https://github.com/ZhanZiyuan/EhViewer/releases">
-    <img src="https://img.shields.io/github/v/release/ZhanZiyuan/EhViewer" alt="Release">
-  </a>
-  <a href="https://github.com/ZhanZiyuan/EhViewer/issues">
-    <img src="https://img.shields.io/github/issues/ZhanZiyuan/EhViewer" alt="Issues">
-  </a>
+  <strong>本地漫画阅读器 · 基于 EhViewer 打造</strong>
 </p>
 
-<div align="center">
-  <h3>
-    <a href="#description">
-    Description
-    </a>
-    <span> | </span>
-    <a href="#download">
-    Download
-    </a>
-    <span> | </span>
-    <a href="#screenshot">
-    Screenshot
-    </a>
-    <span> | </span>
-    <a href="#thanks">
-    Thanks
-    </a>
-    <span> | </span>
-    <a href="#license">
-    License
-    </a>
-  </h3>
-</div>
+ComicLens 是一个**本地漫画阅读器**，界面与核心能力源自 [EhViewer](https://github.com/FooIbar/EhViewer)（主要代码来源），并参考了 [Ehviewer_CN_SXJ](https://github.com/xiaojieonly/Ehviewer_CN_SXJ) 的本地导入功能。它去掉了全部在线浏览能力，专注做好一件事：**管理、扫描并阅读你硬盘里的漫画**。
 
-# Description
+## 功能特性
 
-A modern EhViewer fork dedicated to high-performance
+- **扫描目录导入**：指定一个或多个扫描根目录，自动发现其中的漫画（任何包含图片的文件夹即为一部漫画），原地导入、零拷贝
+- **漫画阅读**：完整移植 EhViewer 阅读器，多种翻页模式、预加载
+- **阅读进度**：自动记录每部漫画读到第几页，列表中可直接显示（可开关）
+- **ComicInfo.xml 元数据**：标题、作者（Penciller）、标签、页数全部来自 ComicInfo；没有的文件夹扫描时自动生成；可在列表中直接编辑作者和分类
+- **多扫描根**：EhViewer 下载目录和本地漫画目录可以分别配置，重扫时可选择只扫某一个
+- **极快扫描**：通过"所有文件访问"权限直读本地文件，上百部漫画的库数秒扫完
+- 开源依赖可视化许可证页面
 
-with [Material Design 3](https://m3.material.io/)
-and [Dynamic Color](https://m3.material.io/styles/color/dynamic-color/overview) Support
+## 快速上手
 
-# Download
+1. 设置 → CL → 添加扫描目录（首次需要授予"所有文件访问"权限）
+2. 主页右上角 ⋮ → 重新扫描（可选择只扫某一个目录）
+3. 点击任意漫画开始阅读；阅读进度自动保存并显示在列表中
+4. 把新漫画放进扫描目录后，重新扫描即可（几秒钟）
 
+## 构建
 
-<a href="https://github.com/ZhanZiyuan/EhViewer/releases">
-<img alt="Get it on GitHub" src="https://github.com/FooIbar/EhViewer-art/blob/master/get-it-on-github.svg" width="200px"/>
-</a>
+环境依赖与一键重建命令见 **[docs/BUILD_ENV.md](docs/BUILD_ENV.md)**，项目结构与功能说明见 **[docs/PROJECT.md](docs/PROJECT.md)**。
 
-# Documentation
+```bash
+# 官方版（版本号不带 SNAPSHOT，发布到 GitHub Releases 供应用内检查更新）
+./gradlew assembleRelease -Prelease
+# 调试版
+./gradlew assembleDebug
+```
 
-- [User guide and developer documentation](docs/README.md)
-- [Changelog in Simplified Chinese](docs/CHANGELOG_zh-CN.md)
+应用内"检查更新"读取本仓库的 GitHub Releases（需要仓库保持公开）。
 
-# Screenshot
+## 路线图
 
-![screenshots-01](https://github.com/FooIbar/EhViewer-art/blob/master/screenshots-01.webp)
-![screenshots-02](https://github.com/FooIbar/EhViewer-art/blob/master/screenshots-02.webp)
+- **在线阅读与下载（计划中）**：计划在保持本地功能不变的前提下，接入更多漫画网站的在线浏览、搜索与下载能力，使 ComicLens 逐步成为"在线获取 + 本地管理"一体化的漫画阅读器。届时现有的扫描/本地阅读体验保持不变。
 
-# Thanks
+## 致谢
 
-Here is the libraries
+- [EhViewer](https://github.com/FooIbar/EhViewer)（及其分支 [ZhanZiyuan/EhViewer](https://github.com/ZhanZiyuan/EhViewer)）—— 本项目的主要代码来源
+- [Ehviewer_CN_SXJ](https://github.com/xiaojieonly/Ehviewer_CN_SXJ) —— 本地漫画扫描/导入功能的参考实现
+- [Tachiyomi](https://github.com/tachiyomiorg) —— 阅读器组件来源
 
-- [Arrow](https://arrow-kt.io/)
-- [AOSP & AndroidX](https://source.android.com/)
-- [Kotlin & KotlinX](https://kotlinlang.org/)
-- [Material Icons](https://github.com/google/material-design-icons)
-- [Ktor](https://ktor.io/)
-- [Coil](https://coil-kt.github.io/coil/)
-- [Compose Destinations](https://composedestinations.rafaelcosta.xyz/)
-- [libarchive](https://www.libarchive.org/)
-
-# License
-
-    Copyright 2014-2019 Hippo Seven
-    Copyright 2020-2022 NekoInverter
-    Copyright 2022-2023 Tarsin Norbin
-    Copyright 2023-2024 Foolbar
-
-    EhViewer is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
-
-    EhViewer is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
-
-    You should have received a copy of the GNU General Public License along with EhViewer. If not, see <https://www.gnu.org/licenses/>.
+本项目基于 Apache License 2.0 开源，详见 [LICENSE](LICENSE)。
