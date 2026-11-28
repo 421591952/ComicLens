@@ -323,6 +323,11 @@
     <string name="settings_ads_placeholder">[可选] 选择替换外部广告的图片</string>
     <string name="settings_download">下载</string>
     <string name="settings_download_download_location">下载路径</string>
+    <string name="settings_download_scan_dir">扫描目录</string>
+    <string name="settings_download_scan_comics">扫描漫画</string>
+    <string name="settings_download_scan_comics_summary">扫描目录下的所有漫画并加入列表</string>
+    <string name="settings_download_scan_result">已导入 %d 部漫画</string>
+    <string name="settings_download_scan_none">未发现新漫画</string>
     <string name="settings_download_cant_get_download_location">无法获取下载路径</string>
     <string name="settings_download_concurrency">并发下载数</string>
     <string name="settings_download_concurrency_summary">最多同时下载 %s 张图片</string>

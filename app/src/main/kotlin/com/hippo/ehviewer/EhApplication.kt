@@ -59,6 +59,8 @@ import com.hippo.ehviewer.coil.MergeInterceptor
 import com.hippo.ehviewer.coil.QrCodeInterceptor
 import com.hippo.ehviewer.download.DownloadManager
 import com.hippo.ehviewer.download.DownloadsFilterMode
+import com.hippo.ehviewer.download.downloadLocation
+import com.hippo.ehviewer.download.scanLocalComics
 import com.hippo.ehviewer.gallery.trimReaderMemory
 import com.hippo.ehviewer.jni.trimArchiveCaches
 import com.hippo.ehviewer.ktbuilder.diskCache
@@ -136,6 +138,11 @@ class EhApplication : Application(), SingletonImageLoader.Factory {
                 }
                 initialized = true
                 DownloadManager.readMetadataFromLocal()
+                // ComicLens: scan the scan directory for local comics on every launch
+                launchIO {
+                    runCatching { scanLocalComics(downloadLocation) }
+                        .onFailure { logcat(it) }
+                }
             }
             launch {
                 FileUtils.cleanupDirectory(AppConfig.externalCrashDir)

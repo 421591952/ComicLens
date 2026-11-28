@@ -1,0 +1,198 @@
+package com.hippo.ehviewer.ui.settings
+
+import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.stringResource
+import androidx.core.net.toUri
+import com.ehviewer.core.files.toOkioPath
+import com.ehviewer.core.i18n.R
+import com.ehviewer.core.util.launch
+import com.ehviewer.core.util.logcat
+import com.hippo.ehviewer.BuildConfig
+import com.hippo.ehviewer.EhDB
+import com.hippo.ehviewer.Settings
+import com.hippo.ehviewer.asMutableState
+import com.hippo.ehviewer.ui.Screen
+import com.hippo.ehviewer.ui.main.NavigationIcon
+import com.hippo.ehviewer.util.AppConfig
+import com.hippo.ehviewer.util.CrashHandler
+import com.ehviewer.core.util.withIOContext
+import com.hippo.ehviewer.util.ReadableTime
+import com.hippo.ehviewer.util.displayPath
+import com.hippo.ehviewer.util.getAppLanguage
+import com.hippo.ehviewer.util.getLanguageDisplayName
+import com.hippo.ehviewer.util.getLanguages
+import com.hippo.ehviewer.util.setAppLanguage
+import com.ramcosta.composedestinations.annotation.Destination
+import com.ramcosta.composedestinations.annotation.RootGraph
+import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import me.zhanghai.compose.preference.DropdownListPreference
+import moe.tarsin.snackbar
+import moe.tarsin.string
+
+context(ctx: Context)
+private fun dumplog(uri: Uri): Unit = with(ctx) {
+    grantUriPermission(BuildConfig.APPLICATION_ID, uri, Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+    contentResolver.openOutputStream(uri)?.use { outputStream ->
+        val files = ArrayList<File>()
+        AppConfig.externalParseErrorDir?.listFiles()?.let { files.addAll(it) }
+        AppConfig.externalCrashDir?.listFiles()?.let { files.addAll(it) }
+        ZipOutputStream(outputStream).use { zipOs ->
+            files.forEach { file ->
+                if (!file.isFile) return@forEach
+                val entry = ZipEntry(file.name)
+                zipOs.putNextEntry(entry)
+                file.inputStream().use { it.copyTo(zipOs) }
+            }
+            val logcatEntry = ZipEntry("logcat-" + ReadableTime.getFilenamableTime() + ".txt")
+            zipOs.putNextEntry(logcatEntry)
+            CrashHandler.collectInfo(zipOs.writer())
+            Runtime.getRuntime().exec("logcat -d").inputStream.use { it.copyTo(zipOs) }
+        }
+    }
+}
+
+context(ctx: Context)
+private suspend fun exportDatabase(uri: Uri) {
+    ctx.grantUriPermission(BuildConfig.APPLICATION_ID, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    EhDB.exportDB(uri.toOkioPath())
+}
+
+context(ctx: Context)
+private suspend fun importDatabase(uri: Uri) {
+    ctx.grantUriPermission(BuildConfig.APPLICATION_ID, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    EhDB.importDB(uri.toOkioPath())
+}
+
+@Destination<RootGraph>
+@Composable
+fun AnimatedVisibilityScope.AdvancedScreen(navigator: DestinationsNavigator) = Screen(navigator) {
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    fun launchSnackbar(message: String) = launch { snackbar(message) }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(text = stringResource(id = R.string.settings_advanced)) },
+                navigationIcon = { NavigationIcon() },
+                scrollBehavior = scrollBehavior,
+            )
+        },
+    ) { paddingValues ->
+        Column(modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection).verticalScroll(rememberScrollState()).padding(paddingValues)) {
+            SwitchPreference(
+                title = stringResource(id = R.string.settings_advanced_save_crash_log),
+                summary = stringResource(id = R.string.settings_advanced_save_crash_log_summary),
+                state = Settings.saveCrashLog.asMutableState(),
+            )
+            val dumpLogError = stringResource(id = R.string.settings_advanced_dump_logcat_failed)
+            LauncherPreference(
+                title = stringResource(id = R.string.settings_advanced_dump_logcat),
+                summary = stringResource(id = R.string.settings_advanced_dump_logcat_summary),
+                contract = ActivityResultContracts.CreateDocument("application/zip"),
+                key = "log-" + ReadableTime.getFilenamableTime() + ".zip",
+            ) { uri ->
+                uri?.run {
+                    runCatching {
+                        dumplog(uri)
+                        launchSnackbar(string(R.string.settings_advanced_dump_logcat_to, uri.displayPath))
+                    }.onFailure {
+                        launchSnackbar(dumpLogError)
+                        logcat(it)
+                    }
+                }
+            }
+            SimpleMenuPreferenceInt(
+                title = stringResource(id = R.string.settings_advanced_read_cache_size),
+                entry = com.hippo.ehviewer.R.array.read_cache_size_entries,
+                entryValueRes = com.hippo.ehviewer.R.array.read_cache_size_entry_values,
+                state = Settings.readCacheSize.asMutableState(),
+            )
+            var currentLanguage by remember { mutableStateOf(getAppLanguage()) }
+            val languages = remember { getLanguages() }
+            DropdownListPreference(
+                value = currentLanguage,
+                onValueChange = {
+                    setAppLanguage(it)
+                    currentLanguage = it
+                },
+                items = languages,
+                title = { Text(stringResource(id = R.string.settings_advanced_app_language_title)) },
+                summary = { Text(languages[currentLanguage] ?: getLanguageDisplayName(currentLanguage)) },
+            )
+            IntSliderPreference(
+                maxValue = 16384,
+                step = 3,
+                title = stringResource(id = R.string.settings_advanced_hardware_bitmap_threshold),
+                summary = stringResource(id = R.string.settings_advanced_hardware_bitmap_threshold_summary),
+                state = Settings.hardwareBitmapThreshold.asMutableState(),
+            )
+            SwitchPreference(
+                title = stringResource(id = R.string.preload_thumb_aggressively),
+                state = Settings.preloadThumbAggressively.asMutableState(),
+            )
+            SwitchPreference(
+                title = stringResource(id = R.string.animate_items),
+                summary = stringResource(id = R.string.animate_items_summary),
+                state = Settings.animateItems.asMutableState(),
+            )
+            val exportFailed = stringResource(id = R.string.settings_advanced_export_data_failed)
+            LauncherPreference(
+                title = stringResource(id = R.string.settings_advanced_export_data),
+                summary = stringResource(id = R.string.settings_advanced_export_data_summary),
+                contract = ActivityResultContracts.CreateDocument("application/octet-stream"),
+                key = ReadableTime.getFilenamableTime() + ".db",
+            ) { uri ->
+                uri?.let {
+                    runCatching {
+                        exportDatabase(uri)
+                        launchSnackbar(string(R.string.settings_advanced_export_data_to, uri.displayPath))
+                    }.onFailure {
+                        logcat(it)
+                        launchSnackbar(exportFailed)
+                    }
+                }
+            }
+            val importFailed = stringResource(id = R.string.cant_read_the_file)
+            val importSucceed = stringResource(id = R.string.settings_advanced_import_data_successfully)
+            LauncherPreference(
+                title = stringResource(id = R.string.settings_advanced_import_data),
+                summary = stringResource(id = R.string.settings_advanced_import_data_summary),
+                contract = ActivityResultContracts.GetContent(),
+                key = "application/octet-stream",
+            ) { uri ->
+                uri?.let {
+                    runCatching {
+                        importDatabase(uri)
+                        launchSnackbar(importSucceed)
+                    }.onFailure {
+                        logcat(it)
+                        launchSnackbar(importFailed)
+                    }
+                }
+            }
+        }
+    }
+}
