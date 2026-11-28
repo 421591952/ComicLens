@@ -11,7 +11,7 @@ plugins {
     alias(libs.plugins.aboutlibrariesAndroid)
 }
 
-val releaseVersion = "1.15.15"
+val releaseVersion = "1.0.0"
 
 val supportedAbis = arrayOf("arm64-v8a", "x86_64", "armeabi-v7a")
 val releaseAbi = providers.gradleProperty("releaseAbi").orNull
@@ -60,8 +60,8 @@ android {
             enableV4Signing = true
         }
     } else {
-        require(!hasProperty("release")) { "A production release requires the original external signing key" }
-        signingConfigs.getByName("debug") // Secret-free CI snapshots cannot be installed over production.
+        // ComicLens: no external keystore; official builds are debug-signed
+        signingConfigs.getByName("debug")
     }
 
     val commitSha = providers.exec {
@@ -82,7 +82,7 @@ android {
     defaultConfig {
         applicationId = "com.comiclens.app"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 180079
+        versionCode = 1
         versionName = if (snapshot) {
             "$releaseVersion-SNAPSHOT"
         } else {

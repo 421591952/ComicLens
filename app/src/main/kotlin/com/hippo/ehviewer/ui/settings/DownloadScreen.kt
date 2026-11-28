@@ -278,36 +278,7 @@ fun AnimatedVisibilityScope.DownloadScreen(navigator: DestinationsNavigator) = S
                 summary = if (mediaScan.value) stringResource(id = R.string.settings_download_media_scan_summary_on) else stringResource(id = R.string.settings_download_media_scan_summary_off),
                 state = mediaScan,
             )
-            WorkPreference(
-                title = stringResource(id = R.string.settings_download_clean_redundancy),
-                summary = stringResource(id = R.string.settings_download_clean_redundancy_summary),
-            ) {
-                fun isRedundant(file: Path): Boolean {
-                    if (!file.isDirectory) return false
-                    val name = file.name
-                    val gid = name.substringBefore('-').toLongOrNull() ?: return false
-                    return name != DownloadManager.getDownloadInfo(gid)?.dirname
-                }
-                val list = downloadLocation.list().filter(::isRedundant)
-                if (list.isNotEmpty()) {
-                    awaitConfirmationOrCancel(
-                        confirmText = R.string.delete,
-                        title = R.string.settings_download_clean_redundancy,
-                    ) {
-                        LazyColumn {
-                            items(list) {
-                                Text(it.name, modifier = Modifier.padding(vertical = 8.dp))
-                            }
-                        }
-                    }
-                }
-                val cnt = list.count { runCatching { it.delete() }.getOrNull() != null }
-                launchSnackbar(FINAL_CLEAR_REDUNDANCY_MSG(cnt))
-            }
         }
     }
 }
 
-private val NO_REDUNDANCY = appCtx.getString(R.string.settings_download_clean_redundancy_no_redundancy)
-private val CLEAR_REDUNDANCY_DONE = { cnt: Int -> appCtx.getString(R.string.settings_download_clean_redundancy_done, cnt) }
-private val FINAL_CLEAR_REDUNDANCY_MSG = { cnt: Int -> if (cnt == 0) NO_REDUNDANCY else CLEAR_REDUNDANCY_DONE(cnt) }

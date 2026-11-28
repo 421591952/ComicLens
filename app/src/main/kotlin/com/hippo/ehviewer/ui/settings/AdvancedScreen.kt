@@ -150,10 +150,6 @@ fun AnimatedVisibilityScope.AdvancedScreen(navigator: DestinationsNavigator) = S
                 state = Settings.hardwareBitmapThreshold.asMutableState(),
             )
             SwitchPreference(
-                title = stringResource(id = R.string.preload_thumb_aggressively),
-                state = Settings.preloadThumbAggressively.asMutableState(),
-            )
-            SwitchPreference(
                 title = stringResource(id = R.string.animate_items),
                 summary = stringResource(id = R.string.animate_items_summary),
                 state = Settings.animateItems.asMutableState(),

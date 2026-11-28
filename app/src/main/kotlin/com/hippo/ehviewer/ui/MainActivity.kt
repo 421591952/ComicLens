@@ -40,7 +40,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.DrawerDefaults
 import androidx.compose.material3.DrawerState
@@ -122,7 +122,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 
 private val navItems = arrayOf<Triple<Direction, Int, ImageVector>>(
-    Triple(DownloadsScreenDestination, R.string.homepage, Icons.Default.Download),
+    Triple(DownloadsScreenDestination, R.string.homepage, Icons.Default.Home),
     Triple(SettingsScreenDestination, R.string.settings, Icons.Default.Settings),
 )
 
