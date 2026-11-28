@@ -42,6 +42,7 @@ import com.hippo.ehviewer.client.getImageKey
 import com.hippo.ehviewer.coil.read
 import com.hippo.ehviewer.coil.suspendEdit
 import com.hippo.ehviewer.download.DownloadManager
+import com.hippo.ehviewer.download.downloadDirFor
 import com.hippo.ehviewer.download.downloadLocation
 import com.hippo.ehviewer.download.tempDownloadDir
 import com.hippo.ehviewer.image.PathSource
@@ -484,5 +485,5 @@ suspend fun GalleryInfo.downloadDirname(): String {
 
 suspend fun getGalleryDownloadDir(info: GalleryInfo): Path {
     val dirname = info.downloadDirname()
-    return downloadLocation / dirname
+    return downloadDirFor(dirname)
 }

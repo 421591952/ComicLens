@@ -15,18 +15,23 @@
  */
 package com.hippo.ehviewer.download
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import arrow.fx.coroutines.parMapNotNull
 import com.ehviewer.core.data.model.asEntity
-import com.ehviewer.core.database.model.DownloadInfo
 import com.ehviewer.core.database.model.DownloadArtist
+import com.ehviewer.core.database.model.DownloadInfo
 import com.ehviewer.core.files.find
 import com.ehviewer.core.files.isDirectory
 import com.ehviewer.core.files.isFile
 import com.ehviewer.core.files.list
+import com.ehviewer.core.files.openOutputStream
+import com.ehviewer.core.files.openFileDescriptor
 import com.ehviewer.core.files.sendTo
 import com.ehviewer.core.model.BaseGalleryInfo
 import com.ehviewer.core.util.logcat
 import com.hippo.ehviewer.EhDB
+import com.hippo.ehviewer.client.EhUtils
 import com.hippo.ehviewer.spider.COMIC_INFO_FILE
 import com.hippo.ehviewer.spider.ComicInfo
 import com.hippo.ehviewer.spider.SpiderInfo
@@ -45,7 +50,8 @@ import okio.Path
 
 private const val TAG = "ComicScanner"
 private const val LOCAL_TOKEN = "local"
-private const val THUMB_NAME = "thumb.jpg"
+private const val THUMB_PREFIX = "thumb."
+private const val THUMB_TARGET_WIDTH = 512
 
 // With dot, same list as Ehviewer_CN_SXJ's GalleryProvider2.SUPPORT_IMAGE_EXTENSIONS
 private val IMAGE_EXTENSIONS = arrayOf(".jpg", ".jpeg", ".png", ".gif", ".webp")
@@ -54,6 +60,8 @@ private fun Path.isImageFile(): Boolean {
     val lower = name.lowercase()
     return IMAGE_EXTENSIONS.any { lower.endsWith(it) }
 }
+
+private fun Path.isThumbFile(): Boolean = name.startsWith(THUMB_PREFIX) && isImageFile()
 
 private fun naturalOrderKey(name: String): String = buildString {
     var i = 0
@@ -90,18 +98,19 @@ sealed interface ScanState {
 }
 
 /**
- * Scans the scan root (the download location) for local comics and imports them
- * in place, without copying any file: every folder that directly contains image
- * files is registered as a finished download whose [DownloadInfo.downloadDir]
- * is the folder itself (dirname is the path relative to the scan root).
+ * Scans the given roots for local comics and imports them in place, without
+ * copying any file: every folder that directly contains image files is
+ * registered as a finished download. Each comic's folder path is registered as
+ * an absolute dirname, so scan roots may live anywhere; plain downloads keep
+ * using dirnames relative to the download location (see [downloadDirFor]).
  *
- * Only directory structure is enumerated (file names and counts); image data is
- * never parsed during the scan.
+ * Only directory structure is enumerated (file names and counts); image data
+ * is decoded solely to shrink the cover of comics that have no thumbnail yet.
  *
- * The stable gid is derived from the folder's relative path so repeated scans
- * are idempotent, unless the folder carries a `.ehviewer` spider info from a
- * previous EhViewer download, whose original gid/token is adopted so reading
- * progress keeps working. Reading progress itself persists in that file.
+ * The stable gid comes from the folder's `.ehviewer` spider info when present
+ * (folders downloaded by EhViewer/SXJ keep their original gid and reading
+ * progress), otherwise from the folder path relative to its root, so repeated
+ * scans are idempotent.
  *
  * ComicInfo.xml is the metadata source of truth: series = title, Penciller =
  * author, plus tags. A missing one is generated with the folder name as series.
@@ -117,24 +126,26 @@ object ComicScanner {
     /** Non-null while a scan is running, for the downloads page progress bar. */
     val state: StateFlow<ScanState?> = mutableState.asStateFlow()
 
-    suspend fun scan(root: Path): ScanResult {
+    suspend fun scan(roots: Collection<Path>): ScanResult {
         check(mutableState.value == null) { "A scan is already running" }
         mutableState.value = ScanState.Discovering
         try {
-            logcat(TAG) { "Scan start: root=$root" }
-            val comics = mutableListOf<Pair<Path, String>>() // album dir to path relative to root
-            fun walk(dir: Path, rel: String) {
-                val children = runCatching { dir.list() }.getOrDefault(emptyList())
-                if (children.any { it.isFile && it.isImageFile() }) {
-                    comics += dir to rel
-                }
-                for (child in children) {
-                    if (child.isDirectory) {
-                        walk(child, if (rel.isEmpty()) child.name else "$rel/${child.name}")
+            val comics = mutableListOf<Pair<Path, String>>() // album dir to path relative to its root
+            for (root in roots) {
+                logcat(TAG) { "Scan start: root=$root" }
+                fun walk(dir: Path, rel: String) {
+                    val children = runCatching { dir.list() }.getOrDefault(emptyList())
+                    if (children.any { it.isFile && it.isImageFile() && !it.isThumbFile() }) {
+                        comics += dir to rel
+                    }
+                    for (child in children) {
+                        if (child.isDirectory) {
+                            walk(child, if (rel.isEmpty()) child.name else "$rel/${child.name}")
+                        }
                     }
                 }
+                walk(root, "")
             }
-            walk(root, "")
             logcat(TAG) { "Walk done: ${comics.size} comic folders found" }
 
             val done = AtomicInteger()
@@ -161,7 +172,10 @@ object ComicScanner {
      */
     private suspend fun processComic(dir: Path, rel: String): Pair<DownloadInfo, Boolean>? {
         return try {
-            val images = dir.list().filter { it.isFile && it.isImageFile() }.sortedBy { naturalOrderKey(it.name) }
+            val children = dir.list()
+            val images = children
+                .filter { it.isFile && it.isImageFile() && !it.isThumbFile() }
+                .sortedBy { naturalOrderKey(it.name) }
             val filePages = images.size
             if (filePages == 0) return null
 
@@ -172,32 +186,30 @@ object ComicScanner {
                 SpiderInfo(gid, LOCAL_TOKEN, filePages).write(dir / SPIDER_INFO_FILENAME)
             }
 
-            // ComicInfo.xml is the metadata source of truth; generate one when missing
-            val infoFile = dir / COMIC_INFO_FILE
-            val comicInfo = readComicInfo(infoFile) ?: ComicInfo(
-                series = dir.name,
-                alternateSeries = null,
-                writer = null,
-                penciller = null,
-                genre = null,
-                web = null,
-                pageCount = filePages,
-                languageISO = null,
-                characters = null,
-                teams = null,
-                communityRating = null,
-            ).also {
-                runCatching { writeComicInfo(it, infoFile) }.onFailure { logcat(TAG, it) }
+            val comicInfo = readOrGenerateComicInfo(dir, series = dir.name, pageCount = filePages)
+
+            // Cover: reuse any existing thumb.<ext>; otherwise shrink the first
+            // page into thumb.jpg (reading image data only for this purpose)
+            val existingThumb = children.firstOrNull { it.isThumbFile() }
+            val thumbKey = if (existingThumb != null) {
+                "$gid.${existingThumb.name.substringAfterLast('.').lowercase()}"
+            } else {
+                runCatching { generateThumb(images.first(), dir / "thumb.jpg") }.onFailure { logcat(TAG, it) }
+                "$gid.jpg"
             }
 
-            // Cover for the download list: copy the first page, never decode it
-            if (dir.find(THUMB_NAME) == null) {
-                runCatching { images.first() sendTo (dir / THUMB_NAME) }.onFailure { logcat(TAG, it) }
+            // Comic folder paths are absolute so scan roots may live anywhere;
+            // SAF-backed roots without a physical mapping are skipped
+            if (!dir.isAbsolute) {
+                logcat(TAG) { "Skip non-physical root folder: $dir" }
+                return null
             }
+            val dirname = dir.toString()
 
             // SpiderDen resolves the folder from DOWNLOAD_DIRNAME, not from DOWNLOADS
-            if (EhDB.getDownloadDirname(gid) == null) {
-                EhDB.putDownloadDirname(gid, rel)
+            val registeredDirname = EhDB.getDownloadDirname(gid)
+            if (registeredDirname != dirname) {
+                EhDB.putDownloadDirname(gid, dirname)
             }
 
             val title = comicInfo.series?.takeIf { it.isNotBlank() } ?: dir.name
@@ -211,11 +223,12 @@ object ComicScanner {
                     gid = gid,
                     token = token,
                     title = title,
-                    thumbKey = "$gid.jpg",
+                    thumbKey = thumbKey,
+                    category = EhUtils.MISC,
                     pages = pages,
                     simpleTags = tags,
                 )
-                val info = DownloadInfo(galleryInfo.asEntity(), rel).apply {
+                val info = DownloadInfo(galleryInfo.asEntity(), dirname).apply {
                     state = DownloadInfo.STATE_FINISH
                     artistInfoList = artistList
                 }
@@ -231,6 +244,14 @@ object ComicScanner {
                     current.pages = pages
                     dirty = true
                 }
+                if (current.category == 0) {
+                    current.category = EhUtils.MISC
+                    dirty = true
+                }
+                if (thumbKey != current.thumbKey) {
+                    current.thumbKey = thumbKey
+                    dirty = true
+                }
                 if (tags != null && tags != current.simpleTags) {
                     current.simpleTags = tags
                     dirty = true
@@ -242,6 +263,7 @@ object ComicScanner {
                 }
                 if (dirty) {
                     EhDB.updateGalleryInfo(listOf(current.galleryInfo))
+                    DownloadManager.notifyDownloadInfoChanged(current)
                 }
                 if (dirty) current to true else null
             }
@@ -249,5 +271,52 @@ object ComicScanner {
             logcat(TAG, e)
             null
         }
+    }
+
+    private suspend fun readOrGenerateComicInfo(dir: Path, series: String, pageCount: Int): ComicInfo {
+        val infoFile = dir / COMIC_INFO_FILE
+        return readComicInfo(infoFile) ?: ComicInfo(
+            series = series,
+            alternateSeries = null,
+            writer = null,
+            penciller = null,
+            genre = null,
+            web = null,
+            pageCount = pageCount,
+            languageISO = null,
+            characters = null,
+            teams = null,
+            communityRating = null,
+        ).also {
+            runCatching { writeComicInfo(it, infoFile) }.onFailure { logcat(TAG, it) }
+        }
+    }
+
+    /**
+     * Shrink [firstPage] into a small [target] (thumb.jpg) with BitmapFactory,
+     * reading image data only for cover generation.
+     */
+    private fun generateThumb(firstPage: Path, target: Path) {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        firstPage.openFileDescriptor("r").use { pfd ->
+            BitmapFactory.decodeFileDescriptor(pfd.fileDescriptor, null, bounds)
+        }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= THUMB_TARGET_WIDTH) sample *= 2
+        val bitmap = firstPage.openFileDescriptor("r").use { pfd ->
+            BitmapFactory.decodeFileDescriptor(pfd.fileDescriptor, null, BitmapFactory.Options().apply { inSampleSize = sample })
+        } ?: return
+        bitmap.use {
+            target.openOutputStream().use { out ->
+                it.compress(Bitmap.CompressFormat.JPEG, 85, out)
+            }
+        }
+    }
+
+    private inline fun <T : Bitmap, R> T.use(block: (T) -> R): R = try {
+        block(this)
+    } finally {
+        recycle()
     }
 }

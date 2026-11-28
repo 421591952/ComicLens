@@ -63,6 +63,7 @@ fun DownloadCard(
     onStart: () -> Unit,
     onStop: () -> Unit,
     onArtistClick: () -> Unit = {},
+    onCategoryClick: () -> Unit = {},
     info: DownloadInfo,
     selectMode: Boolean,
     showProgress: Boolean,
@@ -107,6 +108,8 @@ fun DownloadCard(
         val stateFailed2 = stringResource(R.string.download_state_failed_2, info.legacy)
         val downloadState by DownloadManager.collectDownloadState(info.gid)
         val archiving = DownloadManager.updatedDownloadInfo(info) { archiving }
+        val authorName = DownloadManager.updatedDownloadInfo(info) { artists.firstOrNull() ?: uploader?.takeIf { it.isNotBlank() } }
+        val categoryFlags = DownloadManager.updatedDownloadInfo(info) { category }
         Column(modifier = Modifier.thenIf(isReorderable) { weight(1f) }.padding(start = 8.dp, top = 2.dp, end = 4.dp)) {
             Text(
                 text = EhUtils.getSuitableTitle(info),
@@ -136,9 +139,8 @@ fun DownloadCard(
                 }
                 ProvideTextStyle(MaterialTheme.typography.labelLarge) {
                     Row {
-                        val author = info.artists.firstOrNull() ?: info.uploader?.takeIf { it.isNotBlank() }
                         Text(
-                            text = author ?: stringResource(R.string.unknown_artists),
+                            text = authorName ?: stringResource(R.string.unknown_artists),
                             modifier = Modifier
                                 .thenIf(isReorderable) { weight(1f) }
                                 .alignByBaseline()
@@ -184,11 +186,15 @@ fun DownloadCard(
             }
             Row {
                 Column(modifier = Modifier.thenIf(isReorderable) { weight(1f) }) {
-                    val categoryColor = EhUtils.getCategoryColor(info.category)
-                    val categoryText = EhUtils.getCategory(info.category).uppercase()
+                    val categoryColor = EhUtils.getCategoryColor(categoryFlags)
+                    val categoryText = EhUtils.getCategory(categoryFlags).uppercase()
                     Text(
                         text = categoryText,
-                        modifier = Modifier.clip(ShapeDefaults.Small).background(categoryColor).padding(vertical = 2.dp, horizontal = 8.dp),
+                        modifier = Modifier
+                            .clip(ShapeDefaults.Small)
+                            .background(categoryColor)
+                            .clickable(onClick = onCategoryClick)
+                            .padding(vertical = 2.dp, horizontal = 8.dp),
                         color = EhUtils.getCategoryTextColor(categoryColor),
                         style = MaterialTheme.typography.labelLarge,
                         maxLines = if (isReorderable) 1 else Int.MAX_VALUE,

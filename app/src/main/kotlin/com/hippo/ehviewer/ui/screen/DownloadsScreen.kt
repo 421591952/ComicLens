@@ -101,6 +101,7 @@ import arrow.core.partially1
 import com.ehviewer.core.database.model.DownloadArtist
 import com.ehviewer.core.database.model.DownloadInfo
 import com.ehviewer.core.database.model.artists
+import com.ehviewer.core.files.isDirectory
 import com.ehviewer.core.i18n.R
 import com.ehviewer.core.model.TagNamespace
 import com.ehviewer.core.ui.component.FAB_ANIMATE_TIME
@@ -136,6 +137,7 @@ import com.hippo.ehviewer.download.DownloadManager
 import com.hippo.ehviewer.download.DownloadMove
 import com.hippo.ehviewer.download.DownloadService
 import com.hippo.ehviewer.download.DownloadsFilterMode
+import com.hippo.ehviewer.download.ScanResult
 import com.hippo.ehviewer.download.ScanState
 import com.hippo.ehviewer.download.SortMode
 import com.hippo.ehviewer.download.downloadDir
@@ -167,6 +169,7 @@ import moe.tarsin.coroutines.runSuspendCatching
 import moe.tarsin.navigate
 import moe.tarsin.snackbar
 import moe.tarsin.string
+import okio.Path.Companion.toPath
 import sh.calvin.reorderable.DragGestureDetector
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -574,9 +577,19 @@ fun AnimatedVisibilityScope.DownloadsScreen(navigator: DestinationsNavigator) = 
                         expanded = false
                         launchIO {
                             runSuspendCatching {
-                                ComicScanner.scan(downloadLocation)
+                                val roots = Settings.scanRoots.value.map { it.toPath() }.filter { it.isDirectory }
+                                if (roots.isEmpty()) {
+                                    snackbar(string(R.string.scan_roots_empty))
+                                    ScanResult(0, 0)
+                                } else {
+                                    val choices = listOf(allName) + roots.map { it.toString() }
+                                    val index = awaitSingleChoice(choices, 0, R.string.choose_scan_scope)
+                                    val selected = if (index == 0) roots else listOf(roots[index - 1])
+                                    ComicScanner.scan(selected)
+                                }
                             }.onSuccess { result ->
                                 snackbar(string(R.string.scan_result, result.imported, result.updated))
+                                invalidateKey = !invalidateKey
                             }.onFailure {
                                 logcat(it)
                                 snackbar(string(R.string.scan_failed))
@@ -755,6 +768,12 @@ fun AnimatedVisibilityScope.DownloadsScreen(navigator: DestinationsNavigator) = 
                             onArtistClick = {
                                 launch {
                                     editComicArtist(info, authorEditTitle)
+                                    invalidateKey = !invalidateKey
+                                }
+                            },
+                            onCategoryClick = {
+                                launch {
+                                    editComicCategory(info)
                                     invalidateKey = !invalidateKey
                                 }
                             },
@@ -976,4 +995,30 @@ private suspend fun editComicArtist(info: DownloadInfo, title: String) {
     EhDB.putDownloadArtist(info.gid, artistList)
     comicInfo.toSimpleTags()?.let { info.simpleTags = it }
     EhDB.updateGalleryInfo(listOf(info.galleryInfo))
+    DownloadManager.notifyDownloadInfoChanged(info)
+}
+
+context(_: DialogState)
+private suspend fun editComicCategory(info: DownloadInfo) {
+    val flags = listOf(
+        EhUtils.MISC,
+        EhUtils.DOUJINSHI,
+        EhUtils.MANGA,
+        EhUtils.ARTIST_CG,
+        EhUtils.GAME_CG,
+        EhUtils.IMAGE_SET,
+        EhUtils.COSPLAY,
+        EhUtils.ASIAN_PORN,
+        EhUtils.NON_H,
+        EhUtils.WESTERN,
+    )
+    val names = flags.map { EhUtils.getCategory(it).uppercase() }
+    val selected = flags.indexOf(info.category).coerceAtLeast(0)
+    val index = awaitSingleChoice(names, selected, R.string.select_category)
+    val flag = flags[index]
+    if (flag != info.category) {
+        info.category = flag
+        EhDB.updateGalleryInfo(listOf(info.galleryInfo))
+        DownloadManager.notifyDownloadInfoChanged(info)
+    }
 }

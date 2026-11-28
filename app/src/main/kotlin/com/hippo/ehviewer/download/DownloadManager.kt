@@ -72,6 +72,7 @@ import kotlinx.coroutines.sync.withLock
 import logcat.LogPriority
 import okio.Path
 import okio.Path.Companion.toOkioPath
+import okio.Path.Companion.toPath
 
 object DownloadManager : CoroutineScope {
     override val coroutineContext = Dispatchers.IO + Job()
@@ -105,6 +106,15 @@ object DownloadManager : CoroutineScope {
 
     private val mutableNotifyFlow = MutableSharedFlow<DownloadInfo>(extraBufferCapacity = 1)
     val notifyFlow = mutableNotifyFlow.asSharedFlow()
+
+    /**
+     * Notify the UI that [info] was mutated outside the download pipeline
+     * (e.g. metadata refreshed by the scanner or edited by the user), so
+     * collectors of [updatedDownloadInfo] recompose with the new values.
+     */
+    fun notifyDownloadInfoChanged(info: DownloadInfo) {
+        mutableNotifyFlow.tryEmit(info)
+    }
 
     private val commands = DownloadCommands(this) { logcat(it) }
     private val persistence = DownloadCommands(this) { logcat(it) }
@@ -952,7 +962,17 @@ suspend fun setDownloadLocation(path: Path?) {
     }
 }
 
-val DownloadInfo.downloadDir get() = dirname?.let { downloadLocation / it }
+/**
+ * Resolve a comic's folder. Plain downloads use dirnames relative to the
+ * download location; comics imported by ComicScanner from scan roots carry
+ * absolute dirnames and resolve to themselves.
+ */
+fun downloadDirFor(dirname: String): Path {
+    val path = dirname.toPath()
+    return if (path.isAbsolute) path else downloadLocation / path
+}
+
+val DownloadInfo.downloadDir get() = dirname?.let { downloadDirFor(it) }
 val DownloadInfo.archiveFile get() = downloadDir?.run {
     find("$gid.cbz")?.takeIf { find("$gid.cbz.pending") == null } ?: find("$gid.zip")
 }

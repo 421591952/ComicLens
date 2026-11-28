@@ -141,6 +141,8 @@ object Settings : DataStorePreferences(null) {
     val downloadQuery = stringOrNullPref("image_query")
     val downloadFragment = stringOrNullPref("image_fragment")
     var archivePasswds by stringSetPref("archive_passwds")
+    // ComicLens: comic scan roots (physical folder paths or SAF tree URIs)
+    val scanRoots = stringSetPref("scan_roots")
     var appLinkVerifyTip by boolPref("app_link_verify_tip", false)
     var hasDefaultDownloadLabel by boolPref("has_default_download_label", false)
     var removeImageFiles by boolPref("include_pic", true)

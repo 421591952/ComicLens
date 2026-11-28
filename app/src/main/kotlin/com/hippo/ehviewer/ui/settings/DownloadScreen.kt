@@ -3,6 +3,7 @@ package com.hippo.ehviewer.ui.settings
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
 import android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
 import android.os.Environment
@@ -10,6 +11,7 @@ import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.net.toUri
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -43,11 +45,13 @@ import com.ehviewer.core.files.list
 import com.ehviewer.core.files.metadataOrNull
 import com.ehviewer.core.files.mkdirs
 import com.ehviewer.core.files.toOkioPath
+import com.ehviewer.core.files.toPhysicalFile
 import com.ehviewer.core.files.toUri
 import com.ehviewer.core.i18n.R
 import com.ehviewer.core.model.BaseGalleryInfo
 import com.ehviewer.core.model.GalleryInfo
 import com.ehviewer.core.util.isAtLeastQ
+import com.ehviewer.core.util.isAtLeastR
 import com.ehviewer.core.util.launch
 import com.ehviewer.core.util.launchIO
 import com.ehviewer.core.util.logcat
@@ -147,7 +151,7 @@ fun AnimatedVisibilityScope.DownloadScreen(navigator: DestinationsNavigator) = S
                 }
             }
             Preference(
-                title = stringResource(id = R.string.settings_download_scan_dir),
+                title = stringResource(id = R.string.settings_download_download_location),
                 summary = downloadLocationState?.toUri()?.displayPath,
             ) {
                 launchIO {
@@ -201,17 +205,56 @@ fun AnimatedVisibilityScope.DownloadScreen(navigator: DestinationsNavigator) = S
                     }
                 }
             }
-            val scanFailed = stringResource(id = R.string.scan_failed)
-            WorkPreference(
-                title = stringResource(id = R.string.settings_download_scan_comics),
-                summary = stringResource(id = R.string.settings_download_scan_comics_summary),
+            // ComicLens: scan roots for local comics. Physical folders under
+            // "all files access" make scanning fast; SAF-only providers are rejected.
+            val scanRootsState by Settings.scanRoots.asMutableState()
+            val selectScanRootLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { treeUri ->
+                treeUri?.run {
+                    launchIO {
+                        val physical = toPhysicalFile()
+                        if (physical == null) {
+                            launchSnackbar(string(R.string.scan_root_unsupported))
+                        } else {
+                            Settings.scanRoots.value = scanRootsState + physical.toString()
+                            launchSnackbar(string(R.string.scan_root_added))
+                        }
+                    }
+                }
+            }
+            val grantAllFilesFirst = stringResource(id = R.string.grant_all_files_first)
+            Preference(
+                title = stringResource(id = R.string.settings_download_add_scan_dir),
+                summary = stringResource(id = R.string.settings_download_add_scan_dir_summary),
             ) {
-                runSuspendCatching {
-                    val result = ComicScanner.scan(downloadLocation)
-                    launchSnackbar(string(R.string.scan_result, result.imported, result.updated))
-                }.onFailure {
-                    logcat("ComicScanner", it)
-                    launchSnackbar(scanFailed)
+                launchIO {
+                    if (isAtLeastR && !Environment.isExternalStorageManager()) {
+                        val context = contextOf<Context>()
+                        runCatching {
+                            context.startActivity(
+                                Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, "package:${context.packageName}".toUri()),
+                            )
+                        }.onFailure {
+                            runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
+                        }
+                        launchSnackbar(grantAllFilesFirst)
+                        return@launchIO
+                    }
+                    try {
+                        selectScanRootLauncher.launch(null)
+                    } catch (_: ActivityNotFoundException) {
+                        launchSnackbar(string(R.string.scan_root_unsupported))
+                    }
+                }
+            }
+            scanRootsState.sorted().forEach { root ->
+                Preference(title = root) {
+                    launchIO {
+                        awaitConfirmationOrCancel(confirmText = R.string.delete, title = R.string.remove_scan_dir) {
+                            Text(text = root)
+                        }
+                        Settings.scanRoots.value = scanRootsState - root
+                        launchSnackbar(string(R.string.scan_root_removed))
+                    }
                 }
             }
             SwitchPreference(
