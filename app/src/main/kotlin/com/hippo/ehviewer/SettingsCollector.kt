@@ -3,16 +3,11 @@ package com.hippo.ehviewer
 import android.app.UiModeManager
 import androidx.appcompat.app.AppCompatDelegate
 import arrow.core.Either.Companion.catch
-import com.ehviewer.core.network.EhCookieStore
 import com.ehviewer.core.preferences.PrefDelegate
 import com.ehviewer.core.util.isAtLeastS
 import com.ehviewer.core.util.logcat
 import com.ehviewer.core.util.withIOContext
-import com.hippo.ehviewer.client.EhEngine
-import com.hippo.ehviewer.client.EhTagDatabase
-import com.hippo.ehviewer.dailycheck.updateDailyCheckWork
 import com.hippo.ehviewer.ui.keepNoMediaFileStatus
-import com.hippo.ehviewer.ui.login.reconcileSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -53,21 +48,4 @@ suspend fun updateWhenThemeChanges(theme: Int) {
         uiModeManager.setApplicationNightMode(mode)
     }
     AppCompatDelegate.setDefaultNightMode(theme)
-}
-
-fun updateWhenRequestNewsChanges() {
-    updateDailyCheckWork(appCtx)
-}
-
-suspend fun updateWhenGallerySiteChanges(gallerySite: Int) {
-    if (reconcileSession(Settings.hasSignedIn.value, EhCookieStore.identityCookies())) {
-        EhEngine.getUConfig(gallerySite)
-        withIOContext { EhCookieStore.flush() }
-    }
-}
-
-fun updateWhenTagTranslationChanges(enabled: Boolean) {
-    if (enabled) {
-        EhTagDatabase.launchUpdate()
-    }
 }

@@ -182,7 +182,7 @@ private fun galleryDragDetector(onCancel: () -> Unit) = DragGestureDetector { on
     }
 }
 
-@Destination<RootGraph>
+@Destination<RootGraph>(start = true)
 @Composable
 fun AnimatedVisibilityScope.DownloadsScreen(navigator: DestinationsNavigator) = Screen(navigator) {
     var gridView by Settings.gridView.asMutableState()
@@ -638,7 +638,7 @@ fun AnimatedVisibilityScope.DownloadsScreen(navigator: DestinationsNavigator) = 
                     items(list, key = { it.gid }) { info ->
                         GalleryInfoGridItem(
                             onClick = ::onItemClick.partially1(info),
-                            onLongClick = { navigate(info.galleryInfo.asDst()) },
+                            onLongClick = {},
                             info = info,
                             modifier = Modifier.thenIf(animateItems) { animateItem() },
                             showLanguage = false,
@@ -693,7 +693,7 @@ fun AnimatedVisibilityScope.DownloadsScreen(navigator: DestinationsNavigator) = 
                                     onItemClick(info)
                                 }
                             },
-                            onThumbClick = { navigate(info.galleryInfo.asDst()) },
+                            onThumbClick = { navToReader(info.galleryInfo) },
                             onLongClick = { checkedInfoMap[info.gid] = info },
                             onStart = { DownloadService.startDownload(info.galleryInfo) },
                             onStop = { launchIO { DownloadManager.stopDownload(info.gid) } },

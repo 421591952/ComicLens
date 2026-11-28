@@ -71,7 +71,7 @@ object Settings : DataStorePreferences(null) {
     var favCloudCount by intPref("fav_cloud", 0).emitTo(_favFlow)
 
     // Eh
-    val gallerySite = intPref("gallery_site_2", 0).observed(::updateWhenGallerySiteChanges)
+    val gallerySite = intPref("gallery_site_2", 0)
     val defaultFavSlot = intPref("default_favorite_slot", -2)
     val theme = intPref("theme_2", -1).observed(::updateWhenThemeChanges)
     val blackDarkTheme = boolPref("black_dark_theme", false)
@@ -86,10 +86,10 @@ object Settings : DataStorePreferences(null) {
     val showVoteStatus = boolPref("show_vote_status", false)
     val showComments = boolPref("show_gallery_comments", true)
     val commentThreshold = intPref("comment_threshold", -100)
-    val showTagTranslations = boolPref("show_tag_translations", false).observed(::updateWhenTagTranslationChanges)
+    val showTagTranslations = boolPref("show_tag_translations", false)
     val meteredNetworkWarning = boolPref("cellular_network_warning", false)
     val showJpnTitle = boolPref("show_jpn_title", false)
-    val requestNews = boolPref("request_news", false).observed { updateWhenRequestNewsChanges() }
+    val requestNews = boolPref("request_news", false)
     val hideHvEvents = boolPref("hide_hv_events", false)
 
     // Download
@@ -146,7 +146,7 @@ object Settings : DataStorePreferences(null) {
     var removeImageFiles by boolPref("include_pic", true)
     var recentFavCat by intPref("recent_fav_cat", FavListUrlBuilder.FAV_CAT_LOCAL)
     var clipboardTextHashCode by intPref("clipboard_text_hash_code", 0)
-    var requestNewsTime by intPref("request_news_time", 0).observed { updateWhenRequestNewsChanges() }
+    var requestNewsTime by intPref("request_news_time", 0)
     var lastDawnDays by intPref("last_dawn_days", 0)
     var recentToplist by stringPref("recent_toplist", "11")
     var defaultDownloadLabel by stringOrNullPref("default_download_label")
