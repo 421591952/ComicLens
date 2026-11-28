@@ -82,7 +82,7 @@ android {
     defaultConfig {
         applicationId = "com.comiclens.app"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 1
+        versionCode = 180080
         versionName = if (snapshot) {
             "$releaseVersion-SNAPSHOT"
         } else {
