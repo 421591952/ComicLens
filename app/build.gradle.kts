@@ -81,7 +81,7 @@ android {
     val snapshot = !hasProperty("release")
 
     defaultConfig {
-        applicationId = "moe.tarsin.ehviewer"
+        applicationId = "com.comiclens.app"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = 180079
         versionName = if (snapshot) {

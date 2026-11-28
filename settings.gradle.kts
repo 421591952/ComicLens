@@ -41,7 +41,7 @@ android {
 
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 enableFeaturePreview("STABLE_CONFIGURATION_CACHE")
-rootProject.name = "EhViewer"
+rootProject.name = "ComicLens"
 include(":app")
 include(":benchmark")
 include(":core:common")
