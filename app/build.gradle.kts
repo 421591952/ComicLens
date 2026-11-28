@@ -9,7 +9,6 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.aboutlibraries)
     alias(libs.plugins.aboutlibrariesAndroid)
-    alias(libs.plugins.baselineprofile)
 }
 
 val releaseVersion = "1.15.15"
@@ -165,13 +164,6 @@ android {
         debug {
             applicationIdSuffix = ".debug"
         }
-        create("benchmarkRelease") {
-            initWith(buildTypes.getByName("release"))
-            matchingFallbacks += listOf("release")
-            applicationIdSuffix = ".benchmark"
-            signingConfig = signingConfigs.getByName("debug")
-            isDebuggable = false
-        }
     }
 
     buildFeatures {
@@ -180,10 +172,6 @@ android {
     }
 
     namespace = "com.hippo.ehviewer"
-}
-
-baselineProfile {
-    mergeIntoMain = true
 }
 
 dependencies {
@@ -267,7 +255,6 @@ dependencies {
     coreLibraryDesugaring(libs.desugar)
 
     implementation(libs.androidx.profileinstaller)
-    "baselineProfile"(project(":benchmark"))
 
     debugImplementation(libs.compose.ui.tooling)
     implementation(libs.compose.ui.tooling.preview)
